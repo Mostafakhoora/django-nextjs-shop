@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فروشگاه</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#16213a;--muted:#5f6b80;--line:#dde2ea;--accent:#0e8f7e;--accent-ink:#fff;--danger:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#10151f;--card:#18202e;--ink:#e9edf4;--muted:#99a4b8;--line:#2a3447;--accent:#2bb8a4;--accent-ink:#06211d;--danger:#ff7b6b}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Vazirmatn,Tahoma,sans-serif;background:var(--bg);color:var(--ink);line-height:1.8}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--ink);color:#fff;position:sticky;top:0;z-index:5}
+.bar{max-width:1100px;margin:auto;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{font-weight:800;font-size:1.4rem;margin-inline-end:auto}
+.btn{border:0;border-radius:8px;padding:8px 16px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1100px;margin:auto;padding:20px 16px 60px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.tools input{flex:1;min-width:200px;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 16px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.thumb{aspect-ratio:4/3;background:linear-gradient(135deg,var(--line),var(--bg));display:grid;place-items:center;font-size:2.4rem;color:var(--muted)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.body{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.body h3{margin:0;font-size:1.05rem}
+.muted{color:var(--muted);font-size:.9rem}
+.price{font-weight:800}
+.body .btn{margin-top:auto}
+aside{position:fixed;inset:0 auto 0 0;width:min(380px,100%);background:var(--card);border-inline-end:1px solid var(--line);z-index:10;padding:18px;display:flex;flex-direction:column;gap:12px;transform:translateX(-100%);transition:transform .25s;overflow:auto}
+aside.open{transform:none}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.qty button{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:22px;width:min(380px,92vw)}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin-top:10px}
+dialog input{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.err{color:var(--danger);min-height:1.5em}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 20px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#toast.show{opacity:1}
+.hidden{display:none}
+h2{margin:30px 0 10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo">فروشگاه من</div>
+  <button class="btn ghost" id="ordersBtn" hidden>سفارش‌های من</button>
+  <button class="btn ghost" id="authBtn">ورود / ثبت‌نام</button>
+  <button class="btn" id="cartBtn">سبد خرید (<span id="cartCount">۰</span>)</button>
+</div></header>
+
+<main>
+  <div class="tools">
+    <input id="q" type="search" placeholder="جست‌وجوی محصول…" aria-label="جست‌وجو">
+    <div id="cats" role="group" aria-label="دسته‌بندی" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <p id="empty" class="muted hidden">محصولی پیدا نشد. عبارت دیگری را جست‌وجو کنید.</p>
+  <section id="ordersSec" class="hidden"><h2>سفارش‌های من</h2><div id="orders"></div></section>
+</main>
+
+<aside id="cart" aria-label="سبد خرید">
+  <div class="row" style="border:0"><strong>سبد خرید</strong><button class="btn ghost" id="closeCart" style="color:var(--ink)">بستن</button></div>
+  <div id="cartItems"></div>
+  <div class="row"><span>جمع کل</span><strong id="cartTotal">۰</strong></div>
+  <button class="btn" id="checkout">ثبت سفارش</button>
+  <div class="err" id="cartErr"></div>
+</aside>
+
+<dialog id="authDlg">
+  <form method="dialog" id="authForm">
+    <h3 id="authTitle" style="margin:0">ورود</h3>
+    <label>نام کاربری<input name="username" required autocomplete="username"></label>
+    <label>رمز عبور<input name="password" type="password" required minlength="6" autocomplete="current-password"></label>
+    <div class="err" id="authErr"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="authSubmit" value="ok">ورود</button>
+      <button class="btn ghost" type="button" id="authSwitch" style="color:var(--ink)">حساب ندارم</button>
+      <button class="btn ghost" type="button" id="authCancel" style="color:var(--ink)">انصراف</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const fa = n => Number(n).toLocaleString('fa-IR');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)) } catch {} },
+  del(k){ try { localStorage.removeItem(k) } catch {} }
+};
+let token = store.get('token', null), cart = store.get('cart', {}), products = [], category = '', registerMode = false;
+
+async function api(path, {method='GET', body} = {}){
+  const headers = {'Content-Type':'application/json'};
+  if (token) headers.Authorization = 'Token ' + token;
+  const res = await fetch('/api/' + path, {method, headers, body: body ? JSON.stringify(body) : undefined});
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw data || {detail:'خطا در ارتباط با سرور'};
+  return data;
+}
+function errText(e){
+  if (!e) return 'خطای ناشناخته';
+  if (e.detail) return e.detail;
+  if (e.non_field_errors) return e.non_field_errors.join(' ');
+  return Object.values(e).flat().map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ');
+}
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+
+/* محصولات */
+async function loadCategories(){
+  const cats = await api('categories/');
+  const mk = (id, name) => `<button class="chip" data-id="${id}" aria-pressed="${category == id}">${esc(name)}</button>`;
+  $('#cats').innerHTML = mk('', 'همه') + cats.map(c => mk(c.id, c.name)).join('');
+}
+async function loadProducts(){
+  const p = new URLSearchParams();
+  if (category) p.set('category', category);
+  if ($('#q').value.trim()) p.set('q', $('#q').value.trim());
+  try { products = await api('products/?' + p); } catch (e) { toast(errText(e)); return; }
+  $('#empty').classList.toggle('hidden', products.length > 0);
+  $('#grid').innerHTML = products.map(p => `
+    <article class="card">
+      <div class="thumb">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : '▣'}</div>
+      <div class="body">
+        <span class="muted">${esc(p.category_name)}</span>
+        <h3>${esc(p.name)}</h3>
+        <p class="muted" style="margin:0">${esc(p.description)}</p>
+        <span class="price">${fa(p.price)} تومان</span>
+        <button class="btn" data-add="${p.id}" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'ناموجود' : 'افزودن به سبد'}</button>
+      </div>
+    </article>`).join('');
+}
+$('#cats').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  category = b.dataset.id; document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b)); loadProducts();
+});
+let timer; $('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(loadProducts, 300); });
+$('#grid').addEventListener('click', e => {
+  const id = e.target.dataset.add; if (!id) return;
+  const p = products.find(x => x.id == id);
+  if ((cart[id]?.qty || 0) >= p.stock) return toast('بیشتر از موجودی نمی‌شود.');
+  cart[id] = {...p, qty: (cart[id]?.qty || 0) + 1}; saveCart(); toast('به سبد اضافه شد.');
+});
+
+/* سبد خرید */
+function saveCart(){
+  store.set('cart', cart);
+  const items = Object.values(cart);
+  $('#cartCount').textContent = fa(items.reduce((s, i) => s + i.qty, 0));
+  $('#cartTotal').textContent = fa(items.reduce((s, i) => s + i.qty * i.price, 0)) + ' تومان';
+  $('#cartItems').innerHTML = items.length ? items.map(i => `
+    <div class="row"><div><div>${esc(i.name)}</div><div class="muted">${fa(i.price)} تومان</div></div>
+    <div class="qty"><button data-q="${i.id}" data-d="1" aria-label="افزایش">+</button> ${fa(i.qty)} <button data-q="${i.id}" data-d="-1" aria-label="کاهش">−</button></div></div>`).join('')
+    : '<p class="muted">سبد خرید خالی است. از فهرست محصولات چیزی اضافه کنید.</p>';
+  $('#checkout').disabled = !items.length;
+}
+$('#cartItems').addEventListener('click', e => {
+  const id = e.target.dataset.q; if (!id) return;
+  const item = cart[id], next = item.qty + Number(e.target.dataset.d);
+  if (next < 1) delete cart[id]; else if (next <= item.stock) item.qty = next;
+  saveCart();
+});
+$('#cartBtn').onclick = () => $('#cart').classList.add('open');
+$('#closeCart').onclick = () => $('#cart').classList.remove('open');
+$('#checkout').onclick = async () => {
+  $('#cartErr').textContent = '';
+  if (!token) { $('#cart').classList.remove('open'); return openAuth(); }
+  try {
+    await api('orders/', {method:'POST', body:{items: Object.values(cart).map(i => ({product: i.id, quantity: i.qty}))}});
+    cart = {}; saveCart(); $('#cart').classList.remove('open'); toast('سفارش ثبت شد.');
+    loadProducts(); loadOrders();
+  } catch (e) { $('#cartErr').textContent = errText(e); }
+};
+
+/* احراز هویت */
+function openAuth(){ registerMode = false; renderAuth(); $('#authErr').textContent = ''; $('#authDlg').showModal(); }
+function renderAuth(){
+  $('#authTitle').textContent = registerMode ? 'ثبت‌نام' : 'ورود';
+  $('#authSubmit').textContent = registerMode ? 'ساخت حساب' : 'ورود';
+  $('#authSwitch').textContent = registerMode ? 'حساب دارم' : 'حساب ندارم';
+}
+$('#authSwitch').onclick = () => { registerMode = !registerMode; renderAuth(); };
+$('#authCancel').onclick = () => $('#authDlg').close();
+$('#authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try {
+    const r = await api(registerMode ? 'register/' : 'login/', {method:'POST', body});
+    token = r.token; store.set('token', token); $('#authDlg').close(); e.target.reset();
+    updateAuthUI(); toast(registerMode ? 'حساب ساخته شد.' : 'وارد شدید.'); loadOrders();
+  } catch (err) { $('#authErr').textContent = errText(err); }
+});
+$('#authBtn').onclick = () => { if (!token) return openAuth(); token = null; store.del('token'); updateAuthUI(); toast('خارج شدید.'); };
+function updateAuthUI(){
+  $('#authBtn').textContent = token ? 'خروج' : 'ورود / ثبت‌نام';
+  $('#ordersBtn').hidden = !token;
+  if (!token) $('#ordersSec').classList.add('hidden');
+}
+
+/* سفارش‌ها */
+const STATUS = {pending:'در انتظار پردازش', shipped:'ارسال شده', canceled:'لغو شده'};
+async function loadOrders(){
+  if (!token) return;
+  try {
+    const list = await api('orders/');
+    $('#ordersSec').classList.remove('hidden');
+    $('#orders').innerHTML = list.length ? list.map(o => `
+      <div class="card" style="margin-bottom:10px"><div class="body">
+        <strong>سفارش ${fa(o.id)} · ${esc(STATUS[o.status] || o.status)}</strong>
+        <span class="muted">${new Date(o.created).toLocaleString('fa-IR')}</span>
+        <div>${o.items.map(i => `${esc(i.product_name)} × ${fa(i.quantity)}`).join('، ')}</div>
+        <span class="price">${fa(o.total)} تومان</span>
+      </div></div>`).join('') : '<p class="muted">هنوز سفارشی ثبت نکرده‌اید.</p>';
+  } catch (e) { if (e.detail) { token = null; store.del('token'); updateAuthUI(); } }
+}
+$('#ordersBtn').onclick = () => $('#ordersSec').scrollIntoView({behavior:'smooth'});
+
+updateAuthUI(); saveCart(); loadCategories(); loadProducts(); loadOrders();
+</script>
+</body>
+</html>

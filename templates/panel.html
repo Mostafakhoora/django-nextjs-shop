@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پنل مدیریت</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f2fa;--card:#fff;--ink:#1c1b3a;--muted:#65637f;--line:#e4e2f0;--brand:#4b3fd6;--brand-ink:#fff;--side:#221c63;--bad:#c63d2f;--ok:#14866d}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0e1c;--card:#181730;--ink:#eceaff;--muted:#9c9ab8;--line:#2b2a4a;--brand:#8b80ff;--brand-ink:#12102b;--side:#14123a;--bad:#ff8272;--ok:#3fd0ab}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Vazirmatn,Tahoma,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+nav{background:var(--side);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px}
+nav h1{font-size:1.2rem;margin:0 8px 16px}
+nav button{background:none;border:0;color:#fff;text-align:start;padding:10px 14px;border-radius:12px;cursor:pointer;opacity:.75}
+nav button[aria-current=true]{background:#fff2;opacity:1;font-weight:800}
+nav a{color:#fff;opacity:.6;margin:auto 8px 0;font-size:.9rem}
+main{padding:24px;overflow:auto}
+.btn{border:0;border-radius:10px;padding:8px 18px;background:var(--brand);color:var(--brand-ink);font-weight:700;cursor:pointer}
+.btn.line{background:none;border:1.5px solid var(--line);color:var(--ink)}
+.btn.bad{background:var(--bad);color:#fff}
+.btn.sm{padding:3px 12px;font-size:.88rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}
+.stat,.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat b{display:block;font-size:1.6rem;font-weight:800}
+.muted{color:var(--muted);font-size:.9rem}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.head h2{margin:0}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:16px}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{padding:10px 14px;text-align:start;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:.88rem}
+tr:last-child td{border:0}
+td img{width:42px;height:42px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-inline-end:8px}
+select,input,textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 10px}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:24px;width:min(520px,94vw)}
+dialog::backdrop{background:#0009}
+dialog label{display:block;margin-top:10px}
+dialog input,dialog select,dialog textarea{width:100%}
+.err{color:var(--bad);min-height:1.5em}
+#login{max-width:340px;margin:12vh auto;background:var(--card);padding:26px;border-radius:20px;border:1px solid var(--line)}
+#login input{width:100%;margin:6px 0 10px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 20px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+.hidden{display:none!important}
+@media (max-width:760px){.app{grid-template-columns:1fr}nav{flex-direction:row;flex-wrap:wrap}nav a{margin:0}}
+</style>
+</head>
+<body>
+<form id="login" class="hidden">
+  <h2 style="margin-top:0">ورود به پنل مدیریت</h2>
+  <label>نام کاربری<input name="username" required></label>
+  <label>رمز عبور<input name="password" type="password" required></label>
+  <div class="err" id="lerr"></div><button class="btn">ورود</button>
+</form>
+
+<div class="app hidden" id="app">
+  <nav id="nav">
+    <h1>پنل مدیریت</h1>
+    <button data-p="dash">داشبورد</button><button data-p="products">محصولات</button>
+    <button data-p="orders">سفارش‌ها</button><button data-p="reviews">نظرات</button>
+    <button id="logout">خروج</button>
+    <a href="/">مشاهده‌ی سایت</a>
+  </nav>
+  <main id="view"></main>
+</div>
+
+<dialog id="pDlg"><form id="pForm">
+  <h3 id="pTitle" style="margin-top:0"></h3>
+  <label>نام<input name="name" required></label>
+  <label>دسته‌بندی<select name="category" id="pCat"></select></label>
+  <label>قیمت (تومان)<input name="price" type="number" min="0" required></label>
+  <label>موجودی<input name="stock" type="number" min="0" required></label>
+  <label>توضیحات<textarea name="description" rows="3"></textarea></label>
+  <label>عکس محصول<input name="photo" type="file" accept="image/*"></label>
+  <div class="err" id="perr"></div>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="btn">ذخیره</button><button type="button" class="btn line" id="pCancel">انصراف</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const fa = n => Number(n).toLocaleString('fa-IR');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token = null; try { token = JSON.parse(localStorage.getItem('token')); } catch {}
+let editing = null, cats = [];
+const STATUS = {pending:'در انتظار پردازش', shipped:'ارسال شده', canceled:'لغو شده'};
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); };
+const errText = e => !e ? 'خطای ناشناخته' : e.detail || Object.values(e).flat().join(' ');
+
+async function api(path, {method='GET', body, form} = {}){
+  const headers = {}; if (token) headers.Authorization = 'Token ' + token;
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch('/api/' + path, {method, headers, body: form || (body ? JSON.stringify(body) : undefined)});
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw data || {detail:'خطا در ارتباط با سرور'};
+  return data;
+}
+async function start(){
+  try {
+    const me = await api('me/');
+    if (!me.is_staff) throw {detail:'این حساب دسترسی مدیریت ندارد.'};
+    $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+    cats = await api('categories/'); go('dash');
+  } catch (e) { $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); if (token) $('#lerr').textContent = errText(e); }
+}
+$('#login').addEventListener('submit', async e => {
+  e.preventDefault(); $('#lerr').textContent = '';
+  try { token = (await api('login/', {method:'POST', body:Object.fromEntries(new FormData(e.target))})).token;
+        try { localStorage.setItem('token', JSON.stringify(token)); } catch {} start(); }
+  catch (err) { $('#lerr').textContent = errText(err); }
+});
+$('#logout').onclick = () => { token = null; try { localStorage.removeItem('token'); } catch {} location.reload(); };
+$('#nav').addEventListener('click', e => e.target.dataset.p && go(e.target.dataset.p));
+
+const pages = {
+  async dash(){
+    const s = await api('manage/stats/'), o = (await api('manage/orders/')).slice(0, 5);
+    return `<div class="head"><h2>داشبورد</h2></div><div class="stats">
+      <div class="stat"><span class="muted">مجموع فروش</span><b>${fa(s.sales)}</b><span class="muted">تومان</span></div>
+      <div class="stat"><span class="muted">سفارش‌ها</span><b>${fa(s.orders)}</b></div>
+      <div class="stat"><span class="muted">محصولات</span><b>${fa(s.products)}</b></div>
+      <div class="stat"><span class="muted">نظرات · میانگین امتیاز</span><b>${fa(s.reviews)} · ${fa(s.avg_rating.toFixed(1))}</b></div></div>
+      <div class="box"><strong>رو به اتمام (موجودی کمتر از ۵)</strong>${s.low_stock.length ? s.low_stock.map(p => `<div>${esc(p.name)} — <span class="muted">${fa(p.stock)} عدد</span></div>`).join('') : '<div class="muted">همه‌ی محصولات موجودی کافی دارند.</div>'}</div>
+      <h3>آخرین سفارش‌ها</h3>${orderTable(o)}`;
+  },
+  async products(){
+    const list = await api('manage/products/');
+    return `<div class="head"><h2>محصولات</h2><button class="btn" data-new>محصول جدید</button></div>
+      <div class="tbl"><table><tr><th>محصول</th><th>دسته</th><th>قیمت</th><th>موجودی</th><th>امتیاز</th><th></th></tr>
+      ${list.map(p => `<tr><td>${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : ''}${esc(p.name)}</td><td>${esc(p.category_name)}</td>
+      <td>${fa(p.price)}</td><td>${fa(p.stock)}</td><td>${fa((p.avg_rating||0).toFixed(1))} (${fa(p.review_count)})</td>
+      <td><button class="btn line sm" data-edit='${esc(JSON.stringify(p))}'>ویرایش</button> <button class="btn bad sm" data-del="${p.id}">حذف</button></td></tr>`).join('')}</table></div>`;
+  },
+  async orders(){ return `<div class="head"><h2>سفارش‌ها</h2></div>` + orderTable(await api('manage/orders/'), true); },
+  async reviews(){
+    const list = await api('manage/reviews/');
+    return `<div class="head"><h2>نظرات مشتریان</h2></div><div class="tbl"><table><tr><th>محصول</th><th>کاربر</th><th>امتیاز</th><th>نظر</th><th></th></tr>
+      ${list.map(r => `<tr><td>${esc(r.product_name)}</td><td>${esc(r.user_name)}</td><td>${fa(r.rating)} ★</td><td>${esc(r.comment)}</td>
+      <td><button class="btn bad sm" data-rdel="${r.id}">حذف</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">نظری ثبت نشده است.</td></tr>'}</table></div>`;
+  }
+};
+function orderTable(list, editable){
+  return `<div class="tbl"><table><tr><th>شماره</th><th>مشتری</th><th>اقلام</th><th>مبلغ</th><th>وضعیت</th></tr>
+    ${list.map(o => `<tr><td>${fa(o.id)}</td><td>${esc(o.user_name)}</td><td>${o.items.map(i => `${esc(i.product_name)}×${fa(i.quantity)}`).join('، ')}</td><td>${fa(o.total)}</td>
+    <td>${editable ? `<select data-ostatus="${o.id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>` : STATUS[o.status]}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">سفارشی وجود ندارد.</td></tr>'}</table></div>`;
+}
+async function go(p){
+  document.querySelectorAll('#nav button[data-p]').forEach(b => b.setAttribute('aria-current', b.dataset.p === p));
+  $('#view').innerHTML = '<p class="muted">در حال بارگذاری…</p>';
+  try { $('#view').innerHTML = await pages[p](); $('#view').dataset.page = p; } catch (e) { $('#view').innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
+}
+$('#view').addEventListener('click', async e => {
+  const d = e.target.dataset;
+  try {
+    if ('new' in d) openForm(null);
+    else if (d.edit) openForm(JSON.parse(d.edit));
+    else if (d.del && confirm('این محصول حذف شود؟')){ await api(`manage/products/${d.del}/`, {method:'DELETE'}); toast('حذف شد.'); go('products'); }
+    else if (d.rdel && confirm('این نظر حذف شود؟')){ await api(`manage/reviews/${d.rdel}/`, {method:'DELETE'}); toast('حذف شد.'); go('reviews'); }
+  } catch (err) { toast(errText(err)); }
+});
+$('#view').addEventListener('change', async e => {
+  if (!e.target.dataset.ostatus) return;
+  try { await api(`manage/orders/${e.target.dataset.ostatus}/`, {method:'PATCH', body:{status:e.target.value}}); toast('وضعیت سفارش به‌روز شد.'); } catch (err) { toast(errText(err)); }
+});
+function openForm(p){
+  editing = p; $('#pTitle').textContent = p ? 'ویرایش محصول' : 'محصول جدید'; $('#perr').textContent = '';
+  const f = $('#pForm'); f.reset();
+  $('#pCat').innerHTML = '<option value="">بدون دسته</option>' + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  if (p) for (const k of ['name','price','stock','description']) f[k].value = p[k];
+  if (p) $('#pCat').value = p.category ?? '';
+  $('#pDlg').showModal();
+}
+$('#pCancel').onclick = () => $('#pDlg').close();
+$('#pForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  if (!form.get('photo').size) form.delete('photo');
+  if (!form.get('category')) form.delete('category');
+  try {
+    await api(editing ? `manage/products/${editing.id}/` : 'manage/products/', {method: editing ? 'PATCH' : 'POST', form});
+    $('#pDlg').close(); toast('ذخیره شد.'); go('products');
+  } catch (err) { $('#perr').textContent = errText(err); }
+});
+start();
+</script>
+</body>
+</html>
